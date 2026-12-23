@@ -20,17 +20,27 @@ sealed class Ajustes
 
     static Ajustes Carregar()
     {
-        try { return JsonSerializer.Deserialize<Ajustes>(File.ReadAllText(Arquivo)) ?? new(); }
-        catch { return new(); }   // primeira abertura ou arquivo estragado: começa do padrão
+        Ajustes a;
+        try { a = JsonSerializer.Deserialize<Ajustes>(File.ReadAllText(Arquivo)) ?? new(); }
+        catch { a = new(); }   // primeira abertura ou arquivo estragado: começa do padrão
+        // JSON válido ainda pode trazer valor fora do que o app aceita (editado à mão, versão antiga)
+        a.Zoom = double.IsFinite(a.Zoom) ? Math.Clamp(a.Zoom, 0.5, 2.0) : 1;
+        if (a.Idioma is not ("auto" or "pt" or "en" or "es")) a.Idioma = "auto";
+        a.AbasOcultas = (a.AbasOcultas ?? []).Where(c => c != null).Distinct().ToList();
+        if (a.Janela is not { Length: 5 } j || j[2] < 200 || j[3] < 200 || j[2] > 20000 || j[3] > 20000) a.Janela = null;
+        return a;
     }
 
+    // grava num arquivo ao lado e troca de uma vez: se faltar luz no meio, fica o último arquivo inteiro
     public void Salvar()
     {
         try
         {
             Directory.CreateDirectory(Pasta);
-            File.WriteAllText(Arquivo, JsonSerializer.Serialize(this));
+            var novo = Arquivo + ".novo";
+            File.WriteAllText(novo, JsonSerializer.Serialize(this));
+            File.Move(novo, Arquivo, overwrite: true);
         }
-        catch (IOException) { }   // disco cheio ou arquivo preso: os ajustes desta sessão só não ficam salvos
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }   // os ajustes desta sessão só não ficam salvos
     }
 }

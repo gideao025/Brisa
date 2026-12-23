@@ -11,6 +11,8 @@ $arqs = if ($Pacote) { 'win-x64', 'win-arm64' } else { if ($env:PROCESSOR_ARCHIT
 
 foreach ($rid in $arqs) {
   $saida = "$aqui\dist\Brisa-$rid"
+  # pasta nova a cada montagem: o zip leva só o que este publish gerou
+  Remove-Item $saida -Recurse -Force -ErrorAction SilentlyContinue
   dotnet publish "$aqui\Brisa.csproj" -c Release -r $rid --self-contained false -p:PublishSingleFile=true -p:PublishReadyToRun=true -o $saida
   if ($LASTEXITCODE -ne 0) { throw "a montagem falhou ($rid)" }
   Remove-Item "$saida\*.pdb" -ErrorAction SilentlyContinue

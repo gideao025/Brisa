@@ -92,7 +92,15 @@ sealed class Janela : Form
     readonly Panel caixaBusca = new() { Padding = new Padding(10, 0, 10, 0) };
     readonly TextBox busca = new() { BorderStyle = BorderStyle.None };
     readonly ContextMenuStrip menuConta = new() { ShowImageMargin = false };
-    static readonly HttpClient http = new();
+    // só pra foto da conta: sem seguir redirecionamento (o host é conferido antes), resposta de até 2 MB, 10 s
+    static readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(10),
+        MaxResponseContentBufferSize = 2 * 1024 * 1024,
+    };
+    static bool HostDeFoto(string host) =>
+        new[] { "ggpht.com", "googleusercontent.com", "ytimg.com" }.Any(d => host == d || host.EndsWith("." + d));
+    int pedidoFoto;
     string fotoContaURL = "";
 
     Color Fundo => A.TemaClaro && abaAtual != ABA_MUSICA ? Color.FromArgb(245, 245, 247) : Color.FromArgb(10, 10, 13);
@@ -221,7 +229,8 @@ sealed class Janela : Form
         c.Profile.PreferredColorScheme = A.TemaClaro ? CoreWebView2PreferredColorScheme.Light : CoreWebView2PreferredColorScheme.Dark;
         v.ZoomFactor = A.Zoom;
         scripts[v] = await c.AddScriptToExecuteOnDocumentCreatedAsync(Script());
-        c.WebMessageReceived += (_, e) => { if (v == web) Recebeu(e.WebMessageAsJson); };
+        // só chega mensagem do documento principal (iframes teriam que ser ligados um a um, e não são)
+        c.WebMessageReceived += (_, e) => { if (v == web) Recebeu(e.Source, e.WebMessageAsJson); };
         c.NavigationStarting += (_, e) => Politica(c, e);
         c.NewWindowRequested += (_, e) =>
         {
@@ -467,13 +476,16 @@ sealed class Janela : Form
             barra.Visible = !cinema;
         }
     }
-    // avisos da página (tela.js): sair do cinema, tela cheia
-    void Recebeu(string json)
+    // avisos da página (tela.js): sair do cinema, tela cheia. Só aceita do YouTube em HTTPS (não do login do
+    // Google nem do Music, que também abrem no app) e só as duas ações conhecidas, com o formato esperado.
+    void Recebeu(string origem, string json)
     {
+        if (!Uri.TryCreate(origem, UriKind.Absolute, out var u) || u.Scheme != "https" || !(u.Host == "www.youtube.com" || u.Host == "youtube.com")) return;
+        if (json.Length > 1024) return;
         try
         {
             using var d = JsonDocument.Parse(json);
-            if (!d.RootElement.TryGetProperty("acao", out var acao)) return;
+            if (d.RootElement.ValueKind != JsonValueKind.Object || !d.RootElement.TryGetProperty("acao", out var acao) || acao.ValueKind != JsonValueKind.String) return;
             switch (acao.GetString())
             {
                 case "sairCinema": if (cinema) SairCinema(); break;
@@ -625,6 +637,7 @@ sealed class Janela : Form
         string? url;
         try { url = JsonSerializer.Deserialize<string>(await web.CoreWebView2.ExecuteScriptAsync(js)); } catch { return; }
         if (string.IsNullOrEmpty(url)) return;
+        var pedido = ++pedidoFoto;   // resposta de um pedido antigo (outra conta, ou já saiu) é jogada fora
         if (url == "SAIU")   // sem conta: volta o ícone padrão
         {
             fotoContaURL = "";
@@ -633,10 +646,11 @@ sealed class Janela : Form
             return;
         }
         if (url.StartsWith("//")) url = "https:" + url;
-        if (url == fotoContaURL || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "https") return;
+        if (url == fotoContaURL || !Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != "https" || !HostDeFoto(u.Host)) return;
         try
         {
             var dados = await http.GetByteArrayAsync(u);
+            if (pedido != pedidoFoto) return;
             botaoConta.Image = Redonda(dados);
             botaoConta.Text = "";
             fotoContaURL = url;   // só marca depois que chegou: se a rede falhar, a próxima página tenta de novo
@@ -648,7 +662,9 @@ sealed class Janela : Form
     Bitmap Redonda(byte[] dados)
     {
         using var ms = new MemoryStream(dados);
-        using var img = Image.FromStream(ms);
+        // lê só o cabeçalho antes: imagem pequena no arquivo e enorme em pixels não chega a ser decodificada
+        using var img = Image.FromStream(ms, useEmbeddedColorManagement: false, validateImageData: false);
+        if ((long)img.Width * img.Height > 2048L * 2048) throw new ArgumentException("foto grande demais");
         int lado = (int)(24 * DeviceDpi / 96f);
         var r = new Bitmap(lado, lado);
         using var g = Graphics.FromImage(r);
@@ -689,8 +705,10 @@ sealed class Janela : Form
     // ---------- modo de teste: só liga com YT_DEPURAR=<pasta> no ambiente ----------
     // <pasta>/comando.js roda na página e a resposta vai pra resultado.txt; <pasta>/foto vira foto.png da página;
     // <pasta>/janela vira janela.png da janela inteira; ir.txt abre o endereço; aba.txt troca de aba.
+    // Fica fora do build Release (o .exe do dia a dia): roda JavaScript na sua sessão logada e copia a tela.
     void LigarDepuracao()
     {
+#if DEBUG
         var pasta = Environment.GetEnvironmentVariable("YT_DEPURAR");
         if (string.IsNullOrEmpty(pasta)) return;
         string P(string n) => Path.Combine(pasta, n);
@@ -718,6 +736,7 @@ sealed class Janela : Form
                 File.WriteAllLines(P("estado.txt"), paginas.Select(p => $"{p.Key} | url={p.Value.Source} | vista={p.Value == web}").Prepend($"abaAtual={abaAtual} cinema={cinema} zoom={A.Zoom}"));
         };
         relogio.Start();
+#endif
     }
 }
 
