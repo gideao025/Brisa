@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>Brisa</AssemblyName>
+    <RootNamespace>Brisa</RootNamespace>
+    <Version>1.2.1</Version>
+    <ApplicationIcon>icone.ico</ApplicationIcon>
+    <!-- menos memória no lado .NET: coletor de lixo de estação, sem a thread de coleta em segundo plano -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- publicar: um .exe só, sem a documentação XML do pacote do WebView2 -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+
+  <!-- os mesmos estilo.css e tela.js da versão Mac, embutidos no .exe -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\web\estilo.css" LogicalName="estilo.css" />
+    <EmbeddedResource Include="..\web\tela.js" LogicalName="tela.js" />
+  </ItemGroup>
+
+</Project>

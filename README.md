@@ -62,6 +62,17 @@ cd Brisa
 
 O app é montado, instalado em `/Applications` e aberto. App montado no próprio Mac não passa pelo aviso do macOS.
 
+## Windows
+
+A pasta [`windows/`](windows) tem a versão para Windows 10 e 11: um app nativo em C# (WinForms) com o WebView2, o motor do Edge que já vem no Windows. Não usa Electron. O `estilo.css` e o `tela.js` são os mesmos da versão Mac, sem mudança.
+
+- **Precisa de:** [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0) (`winget install Microsoft.DotNet.DesktopRuntime.10`). O WebView2 Runtime já vem no Windows 11.
+- **Montar:** com o .NET SDK 10, rode `.\windows\montar.ps1`. Ele monta e abre. Com `-Pacote`, gera os `.zip` para x64 e ARM64 em `windows\dist\`.
+- **Atalhos:** os mesmos da tabela abaixo, com Ctrl no lugar do ⌘. Tela cheia é F11.
+- **Memória:** o app em si usa uns 25 MB. As abas de trás ficam congeladas (sem JavaScript nem CPU) e com memória mínima até voltarem à vista, menos a Música, que continua tocando.
+- **Dados:** login, cookies e ajustes ficam em `%LOCALAPPDATA%\Brisa`.
+- **Ainda não tem:** pré-carregamento das abas e instalador.
+
 ## Atalhos
 
 | Atalho | O que faz |
