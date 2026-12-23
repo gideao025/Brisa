@@ -70,7 +70,13 @@ sealed class Janela : Form
     }
     static readonly string CSS = Recurso("estilo.css") +
         // fonte do Windows no lugar da do Mac
-        "\n:root{--tela-fonte:\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif;--tela-fonte-titulo:\"Segoe UI Variable Display\",\"Segoe UI\",system-ui,sans-serif}\n";
+        "\n:root{--tela-fonte:\"Segoe UI Variable Text\",\"Segoe UI\",system-ui,sans-serif;--tela-fonte-titulo:\"Segoe UI Variable Display\",\"Segoe UI\",system-ui,sans-serif}\n" +
+        // modo teatro: o player usa a altura toda da janela (o Mac reserva 72 px pro título aparecer embaixo),
+        // sem cortar a imagem; título e comentários ficam logo abaixo, ao rolar
+        "html:not([tela-tela-cheia]):not([tela-cinema]) ytd-watch-flexy:not([fullscreen]) #full-bleed-container{" +
+        "width:min(100%,calc(100vh * var(--ytd-watch-flexy-width-ratio,16) / var(--ytd-watch-flexy-height-ratio,9))) !important}\n" +
+        // o degradê do topo esmaece a página atrás da barra de vidro do Mac; aqui a barra fica acima, e ele só escurecia o vídeo
+        "body::before{display:none !important}\n";
     // o tela.js avisa o app pelo canal do WebKit; no WebView2 o canal é o chrome.webview
     static readonly string TELA_JS = Recurso("tela.js").Replace("window.webkit.messageHandlers.tela.postMessage(msg)", "window.chrome.webview.postMessage(msg)");
 
